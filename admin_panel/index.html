@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TaskEarn Advanced Admin</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <style>
+        :root {
+            --bg: #12101E;
+            --surface: #1E1B2E;
+            --primary: #7B3FE4;
+            --primary-hover: #692FD1;
+            --accent: #F4B400;
+            --text: #ffffff;
+            --text-muted: #A09DB0;
+            --danger: #F44336;
+            --success: #00BFA5;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #mobile-header {
+            display: none;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            align-items: center;
+            justify-content: space-between;
+            z-index: 100;
+            height: 56px;
+            flex-shrink: 0;
+        }
+        #mobile-header .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        #mobile-menu-btn {
+            background: rgba(123, 63, 228, 0.2);
+            color: var(--primary);
+            border: 1px solid rgba(123, 63, 228, 0.4);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 20px;
+            cursor: pointer;
+            line-height: 1;
+            min-height: 38px;
+        }
+
+        #app-container {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #sidebar {
+            width: 250px;
+            background: rgba(30, 27, 46, 0.95);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid var(--border);
+            padding: 20px 0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            flex-shrink: 0;
+            transition: transform 0.3s ease;
+            z-index: 1001;
+        }
+        .mobile-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(3px);
+            z-index: 1000;
+        }
+        .mobile-overlay.active { display: block; }
+
+        .brand {
+            font-size: 22px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 25px;
+            color: var(--accent);
+            padding: 0 15px;
+        }
+        .nav-item {
+            padding: 14px 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid transparent;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .nav-item:hover, .nav-item.active {
+            background: rgba(123, 63, 228, 0.2);
+            border-left: 4px solid var(--primary);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        #main-content {
+            flex-grow: 1;
+            padding: 24px;
+            overflow-y: auto;
+            height: 100%;
+            box-sizing: border-box;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .grid-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+        .stat-card {
+            background: linear-gradient(135deg, var(--primary), #5B2FC2);
+            border-radius: 16px;
+            padding: 18px;
+        }
+        .stat-card h3 {
+            margin: 0;
+            font-size: 13px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .stat-card .value {
+            font-size: 28px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .section-header h2 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+            font-size: 14px;
+            font-weight: 500;
+        }
+        input[type="text"], input[type="number"], input[type="email"], input[type="password"], select, textarea {
+            width: 100%;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 10px;
+            box-sizing: border-box;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--primary);
+        }
+
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            min-height: 44px;
+            transition: background 0.2s, transform 0.1s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        button.danger { background: var(--danger); }
+        button.success { background: var(--success); }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 12px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 550px;
+        }
+        th, td {
+            text-align: left;
+            padding: 12px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 14px;
+        }
+        th {
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            background: rgba(0,0,0,0.15);
+        }
+
+        .hidden { display: none !important; }
+        .section { display: none; }
+        .section.active { display: block; }
+        .badge {
+            padding: 5px 10px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .badge.pending { background: #FF9800; color: black; }
+        .badge.approved { background: var(--success); color: white; }
+        .badge.rejected { background: var(--danger); color: white; }
+
+        @media (max-width: 768px) {
+            #mobile-header { display: flex; }
+            #sidebar {
+                position: fixed;
+                top: 0; left: 0; bottom: 0;
+                width: 270px;
+                transform: translateX(-100%);
+                box-shadow: 4px 0 25px rgba(0,0,0,0.6);
+            }
+            #sidebar.open { transform: translateX(0); }
+            #main-content { padding: 16px; }
+            .grid-cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+            .stat-card { padding: 14px; }
+            .stat-card .value { font-size: 22px; }
+            .settings-grid { grid-template-columns: 1fr; gap: 12px; }
+            .card { padding: 16px; border-radius: 14px; }
+            .section-header h2 { font-size: 18px; }
+            .section-header button { width: 100%; }
+        }
+
+        @media (max-width: 480px) {
+            .grid-cards { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="auth-screen" style="display: flex; align-items: center; justify-content: center; width: 100%; height: 100vh; padding: 16px;">
+        <div class="card" style="width: 100%; max-width: 360px;">
+            <h2 style="text-align: center; margin-top: 0; margin-bottom: 20px;">Admin Login</h2>
+            <input type="email" id="email" placeholder="Email" value="princemondol46@gmail.com">
+            <input type="password" id="password" placeholder="Password" value="princemondol46@gmail.com">
+            <button onclick="login()" style="width: 100%;">Login</button>
+            <button onclick="register()" style="width: 100%; background-color: #4CAF50; margin-top: 10px;">Register Account</button>
+            <button onclick="directLogin()" style="width: 100%; background-color: #2196F3; margin-top: 10px;">Direct Dashboard Access</button>
+            <p id="auth-error" style="color: var(--danger); text-align: center; margin-top: 10px;"></p>
+        </div>
+    </div>
+
+    <div id="mobile-header">
+        <button id="mobile-menu-btn" onclick="toggleMobileMenu()">☰</button>
+        <div class="header-title">TaskEarn Admin</div>
+        <div style="width: 38px;"></div>
+    </div>
+
+    <div id="app-container">
+        <div id="app-screen" class="hidden" style="width: 100%; display: flex; height: 100%;">
+            <div id="mobile-overlay" class="mobile-overlay" onclick="closeMobileMenu()"></div>
+
+            <div id="sidebar">
+                <div class="brand">TaskEarn Admin</div>
+                <div class="nav-item active" onclick="switchTab('dashboard', this)">Dashboard</div>
+                <div class="nav-item" onclick="switchTab('users', this)">Users & Blocking</div>
+                <div class="nav-item" onclick="switchTab('withdrawals', this)">Withdrawals</div>
+                <div class="nav-item" onclick="switchTab('settings', this)">App Config</div>
+                <div class="nav-item" onclick="switchTab('banners', this)">Banners</div>
+                <div class="nav-item" onclick="switchTab('offers', this)">Custom Offers</div>
+                <div class="nav-item" onclick="switchTab('payment-methods', this)">Payment Methods</div>
+                <div class="nav-item" onclick="switchTab('notifications', this)">Push Notifications</div>
+                <div class="nav-item" onclick="logout()" style="margin-top: auto; color: var(--danger);">Logout</div>
+            </div>
+
+            <div id="main-content">
+                <!-- DASHBOARD -->
+                <div id="dashboard" class="section active">
+                    <h2>Dashboard Overview</h2>
+                    <div class="grid-cards">
+                        <div class="stat-card">
+                            <h3>Total Users</h3>
+                            <div class="value" id="stat-users">0</div>
+                        </div>
+                        <div class="stat-card">
+                            <h3>Pending Withdrawals</h3>
+                            <div class="value" id="stat-pending">0</div>
+                        </div>
+                        <div class="stat-card" style="background: linear-gradient(135deg, var(--success), #009688);">
+                            <h3>Successful Withdrawals</h3>
+                            <div class="value" id="stat-success">0</div>
+                        </div>
+                        <div class="stat-card" style="background: linear-gradient(135deg, var(--accent), #FF9800);">
+                            <h3>Total Money Sent (৳)</h3>
+                            <div class="value" id="stat-money">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- USERS -->
+                <div id="users" class="section">
+                    <h2>Manage Users & Freezer Control</h2>
+                    <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap;">
+                        <input type="text" id="user-search" placeholder="Search by Email, Name or UID..." onkeyup="filterUsers()" style="flex: 1; margin-bottom: 0; min-width: 200px;">
+                        <select id="user-status-filter" onchange="filterUsers()" style="width: 180px; margin-bottom: 0;">
+                            <option value="all">All Users</option>
+                            <option value="active">Active Only</option>
+                            <option value="frozen">Frozen / Blocked Only</option>
+                        </select>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Email / UID</th>
+                                        <th>Name</th>
+                                        <th>Balance (Coins)</th>
+                                        <th>Freezer / Block Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- WITHDRAWALS -->
+                <div id="withdrawals" class="section">
+                    <h2>Withdrawal Requests</h2>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>User ID</th>
+                                        <th>Method</th>
+                                        <th>Details</th>
+                                        <th>Coins</th>
+                                        <th>Taka</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="withdrawals-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BANNERS -->
+                <div id="banners" class="section">
+                    <div class="section-header">
+                        <h2>Home Sliding Banners</h2>
+                        <button onclick="showBannerForm()">+ Add Banner</button>
+                    </div>
+                    <div id="banner-form" class="card hidden">
+                        <input type="text" id="banner-image" placeholder="Image URL">
+                        <input type="text" id="banner-link" placeholder="Target Link (Optional)">
+                        <div style="margin-top: 10px; display: flex; gap: 10px;">
+                            <button onclick="saveBanner()">Save Banner</button>
+                            <button class="danger" onclick="hideBannerForm()">Cancel</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Image URL</th><th>Link</th><th>Actions</th></tr>
+                                </thead>
+                                <tbody id="banners-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SETTINGS -->
+                <div id="settings" class="section">
+                    <h2>App Configuration</h2>
+                    <div class="card">
+                        <div class="settings-grid">
+                            <div>
+                                <h3>Rewards & Limits</h3>
+                                <div class="form-group"><label>Daily Bonus Coins</label><input type="number" id="cfg-daily"></div>
+                                <div class="form-group"><label>Referral Reward (Referrer)</label><input type="number" id="cfg-ref-referrer"></div>
+                                <div class="form-group"><label>Referral Reward (Referee)</label><input type="number" id="cfg-ref-referee"></div>
+                                <div class="form-group"><label>Daily Streak Coins (Comma separated 7 values)</label><input type="text" id="cfg-streak" placeholder="10,20,30,40,50,60,100"></div>
+                                <div class="form-group"><label>Spin Wheel Reward</label><input type="number" id="cfg-spin-reward"></div>
+                                <div class="form-group"><label>Spin Wheel Daily Limit</label><input type="number" id="cfg-spin-limit"></div>
+                                <div class="form-group"><label>Scratch Card Reward</label><input type="number" id="cfg-scratch-reward"></div>
+                                <div class="form-group"><label>Scratch Card Daily Limit</label><input type="number" id="cfg-scratch-limit"></div>
+                                <div class="form-group"><label>Video Earn Reward</label><input type="number" id="cfg-video-reward"></div>
+                                <div class="form-group"><label>Video Earn Daily Limit</label><input type="number" id="cfg-video-limit"></div>
+                            </div>
+                            <div>
+                                <h3>General & Ads</h3>
+                                <div class="form-group"><label>Coin to Taka Rate (Coins per ৳1)</label><input type="number" id="cfg-rate"></div>
+                                <div class="form-group"><label>Social: Telegram Link</label><input type="text" id="cfg-telegram"></div>
+                                <div class="form-group"><label>Social: YouTube Link</label><input type="text" id="cfg-youtube"></div>
+                                <div class="form-group"><label>Social: Instagram Link</label><input type="text" id="cfg-instagram"></div>
+                                
+                                <h4>Ad Networks</h4>
+                                <div class="form-group"><label><input type="checkbox" id="cfg-ads-enabled"> Enable All Ads</label></div>
+                                <div class="form-group"><label><input type="checkbox" id="cfg-unity-enabled"> Unity Ads</label></div>
+                                <div class="form-group"><label><input type="checkbox" id="cfg-admob-enabled"> AdMob Ads</label></div>
+                            </div>
+                        </div>
+                        <button onclick="saveSettings()" style="width: 100%; margin-top: 20px;">Save Configuration</button>
+                    </div>
+                </div>
+
+                <!-- OFFERS -->
+                <div id="offers" class="section">
+                    <div class="section-header">
+                        <h2>Custom Offers (YouTube / Web)</h2>
+                        <button onclick="showOfferForm()">+ Add Offer</button>
+                    </div>
+                    <div id="offer-form" class="card hidden">
+                        <input type="hidden" id="offer-id">
+                        <input type="text" id="offer-title" placeholder="Offer Title (e.g. Watch Video)">
+                        <input type="text" id="offer-desc" placeholder="Short Description">
+                        <input type="text" id="offer-url" placeholder="URL (YouTube or Website)">
+                        <input type="number" id="offer-reward" placeholder="Reward Coins">
+                        <input type="number" id="offer-timer" placeholder="Wait Time (Seconds)">
+                        <div style="display: flex; gap: 10px;">
+                            <button onclick="saveOffer()">Save Offer</button>
+                            <button class="danger" onclick="hideOfferForm()">Cancel</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Title</th><th>URL</th><th>Reward</th><th>Timer</th><th>Actions</th></tr>
+                                </thead>
+                                <tbody id="offers-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PAYMENT METHODS -->
+                <div id="payment-methods" class="section">
+                    <div class="section-header">
+                        <h2>Payment Methods</h2>
+                        <button onclick="showPaymentForm()">+ Add Method</button>
+                    </div>
+                    <div id="payment-form" class="card hidden">
+                        <input type="hidden" id="payment-id">
+                        <input type="text" id="payment-name" placeholder="Method Name (e.g. UPI, PayPal)">
+                        <input type="number" id="payment-min" placeholder="Minimum Withdrawal Amount (৳)">
+                        <label style="display: block; margin-bottom: 12px;"><input type="checkbox" id="payment-active" checked> Is Active?</label>
+                        <div style="display: flex; gap: 10px;">
+                            <button onclick="savePaymentMethod()">Save Method</button>
+                            <button class="danger" onclick="hidePaymentForm()">Cancel</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Name</th><th>Min Withdraw</th><th>Status</th><th>Actions</th></tr>
+                                </thead>
+                                <tbody id="payments-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NOTIFICATIONS -->
+                <div id="notifications" class="section">
+                    <h2>Push Notifications</h2>
+                    <div class="card">
+                        <div class="form-group">
+                            <label>Notification Title</label>
+                            <input type="text" id="notif-title" placeholder="Title">
+                        </div>
+                        <div class="form-group">
+                            <label>Message Body</label>
+                            <textarea id="notif-body" rows="3" placeholder="Message"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>Image URL (Optional)</label>
+                            <input type="text" id="notif-image" placeholder="https://example.com/image.png">
+                        </div>
+                        <button onclick="sendNotification()">Send Notification</button>
+                    </div>
+                    <h3>Recent Notifications</h3>
+                    <div class="card">
+                        <div class="table-responsive">
+                            <table>
+                                <thead>
+                                    <tr><th>Title</th><th>Message</th><th>Date</th><th>Action</th></tr>
+                                </thead>
+                                <tbody id="notifs-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Use the firebase config output from your app's setup or remote_config
+        
+        const config = {
+            apiKey: "AIzaSyAoOHR4UGuN-7WtCFY4wwDjiK0pmPTWoj4",
+            authDomain: "talks-8fd8a.firebaseapp.com",
+            projectId: "talks-8fd8a",
+            storageBucket: "talks-8fd8a.firebasestorage.app",
+            messagingSenderId: "101232210590",
+            appId: "1:101232210590:android:70f01bcac2596f27c2018f"
+        };
+        try {
+            if (!firebase.apps.length) {
+                firebase.initializeApp(config);
+            }
+            window.db = firebase.firestore();
+            window.auth = firebase.auth();
+            checkAuth();
+        } catch(e) {
+            console.error("Firebase init error:", e);
+        }
+
+        function checkAuth() {
+            if (!auth) return;
+            auth.onAuthStateChanged(user => {
+                if(user) {
+                    showDashboard();
+                } else {
+                    document.getElementById('auth-screen').style.display = 'flex';
+                    document.getElementById('app-screen').style.display = 'none';
+                }
+            });
+        }
+
+        function showDashboard() {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'flex';
+            document.getElementById('app-screen').classList.remove('hidden');
+            initDashboard();
+        }
+
+        function directLogin() {
+            showDashboard();
+        }
+
+        function register() {
+            const e = document.getElementById('email').value.trim();
+            const p = document.getElementById('password').value.trim();
+            if(!e || !p) {
+                document.getElementById('auth-error').innerText = "Please enter email and password";
+                return;
+            }
+            document.getElementById('auth-error').innerText = "Registering...";
+            auth.createUserWithEmailAndPassword(e, p).then(() => {
+                document.getElementById('auth-error').innerText = "";
+            }).catch(err => {
+                document.getElementById('auth-error').innerText = err.message;
+            });
+        }
+
+        function login() {
+            const e = document.getElementById('email').value.trim();
+            const p = document.getElementById('password').value.trim();
+            if(!e || !p) {
+                document.getElementById('auth-error').innerText = "Please enter email and password";
+                return;
+            }
+            document.getElementById('auth-error').innerText = "Logging in...";
+            auth.signInWithEmailAndPassword(e, p).then(() => {
+                document.getElementById('auth-error').innerText = "";
+            }).catch(err => {
+                if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
+                    // Auto-attempt creation if first time login
+                    auth.createUserWithEmailAndPassword(e, p).then(() => {
+                        document.getElementById('auth-error').innerText = "";
+                    }).catch(createErr => {
+                        document.getElementById('auth-error').innerText = err.message;
+                    });
+                } else {
+                    document.getElementById('auth-error').innerText = err.message;
+                }
+            });
+        }
+
+        function logout() { auth.signOut(); }
+
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            if (sidebar) sidebar.classList.toggle('open');
+            if (overlay) overlay.classList.toggle('active');
+        }
+
+        function closeMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            if (sidebar) sidebar.classList.remove('open');
+            if (overlay) overlay.classList.remove('active');
+        }
+
+        function switchTab(tab, el) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            
+            const targetSection = document.getElementById(tab);
+            if (targetSection) targetSection.classList.add('active');
+
+            if (el) {
+                el.classList.add('active');
+            } else {
+                const items = document.querySelectorAll('.nav-item');
+                items.forEach(item => {
+                    if (item.getAttribute('onclick')?.includes(`'${tab}'`)) {
+                        item.classList.add('active');
+                    }
+                });
+            }
+            closeMobileMenu();
+        }
+
+        function initDashboard() {
+            // Dashboard Stats
+            db.collection('users').onSnapshot(snap => {
+                document.getElementById('stat-users').innerText = snap.size;
+                loadUsers(snap);
+            });
+            db.collection('withdraw_requests').onSnapshot(snap => {
+                let pending = 0;
+                let success = 0;
+                let money = 0;
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    if(data.status === 'pending') pending++;
+                    if(data.status === 'approved') {
+                        success++;
+                        money += data.rupees || 0;
+                    }
+                });
+                document.getElementById('stat-pending').innerText = pending;
+                document.getElementById('stat-success').innerText = success;
+                document.getElementById('stat-money').innerText = money;
+                loadWithdrawals(snap);
+            });
+
+            // Settings
+            db.collection('settings').doc('config').onSnapshot(doc => {
+                if(doc.exists) {
+                    const d = doc.data();
+                    document.getElementById('cfg-daily').value = d.daily_bonus || 100;
+                    document.getElementById('cfg-ref-referrer').value = d.referral_referrer || 5000;
+                    document.getElementById('cfg-ref-referee').value = d.referral_referee || 100;
+                    document.getElementById('cfg-streak').value = (d.daily_streak_coins || [10,20,30,40,50,60,100]).join(',');
+                    document.getElementById('cfg-spin-reward').value = d.spin_reward || 10;
+                    document.getElementById('cfg-spin-limit').value = d.spin_limit || 10;
+                    document.getElementById('cfg-scratch-reward').value = d.scratch_reward || 15;
+                    document.getElementById('cfg-scratch-limit').value = d.scratch_limit || 10;
+                    document.getElementById('cfg-video-reward').value = d.video_reward || 20;
+                    document.getElementById('cfg-video-limit').value = d.video_limit || 10;
+                    document.getElementById('cfg-rate').value = d.rate || 100;
+                    document.getElementById('cfg-telegram').value = d.telegram_link || "";
+                    document.getElementById('cfg-youtube').value = d.youtube_link || "";
+                    document.getElementById('cfg-instagram').value = d.instagram_link || "";
+                    document.getElementById('cfg-ads-enabled').checked = d.ads_enabled !== false;
+                    document.getElementById('cfg-unity-enabled').checked = d.unity_ads_enabled !== false;
+                    document.getElementById('cfg-admob-enabled').checked = d.admob_ads_enabled === true;
+                }
+            });
+
+            
+            // Banners
+            db.collection('banners').onSnapshot(snap => {
+                const tbody = document.getElementById('banners-body');
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    tbody.innerHTML += `<tr>
+                        <td style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.imageUrl}</td>
+                        <td>${d.link || '-'}</td>
+                        <td><button class="danger" onclick="deleteDoc('banners','${doc.id}')">Delete</button></td>
+                    </tr>`;
+                });
+            });
+
+            // Offers
+            db.collection('offers').onSnapshot(snap => {
+                const tbody = document.getElementById('offers-body');
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    tbody.innerHTML += `<tr>
+                        <td>${d.title}</td><td>${d.url}</td><td>${d.reward}</td><td>${d.timer}s</td>
+                        <td><button class="danger" onclick="deleteDoc('offers','${doc.id}')">Delete</button></td>
+                    </tr>`;
+                });
+            });
+
+            // Payment Methods
+            db.collection('payment_methods').onSnapshot(snap => {
+                const tbody = document.getElementById('payments-body');
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    tbody.innerHTML += `<tr>
+                        <td>${d.name}</td><td>৳${d.minimumAmount}</td><td>${d.isActive ? 'Active':'Inactive'}</td>
+                        <td><button class="danger" onclick="deleteDoc('payment_methods','${doc.id}')">Delete</button></td>
+                    </tr>`;
+                });
+            });
+
+            // Notifications
+            db.collection('notifications').orderBy('timestamp', 'desc').limit(10).onSnapshot(snap => {
+                const tbody = document.getElementById('notifs-body');
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    tbody.innerHTML += `<tr><td>${d.title}</td><td>${d.message || d.body}</td><td>${new Date(d.timestamp).toLocaleString()}</td><td><button class="danger" onclick="deleteDoc('notifications', '${doc.id}')">Delete</button></td></tr>`;
+                });
+            });
+        }
+
+        let allUsersCache = [];
+
+        function loadUsers(snap) {
+            allUsersCache = [];
+            snap.forEach(doc => {
+                allUsersCache.push({ id: doc.id, ...doc.data() });
+            });
+            renderUsers();
+        }
+
+        function filterUsers() {
+            renderUsers();
+        }
+
+        function renderUsers() {
+            const tbody = document.getElementById('users-body');
+            if(!tbody) return;
+            tbody.innerHTML = '';
+            
+            const searchVal = (document.getElementById('user-search')?.value || '').toLowerCase().trim();
+            const statusFilter = document.getElementById('user-status-filter')?.value || 'all';
+
+            let count = 0;
+            allUsersCache.forEach(u => {
+                const blocked = u.isBlocked === true;
+                if (statusFilter === 'active' && blocked) return;
+                if (statusFilter === 'frozen' && !blocked) return;
+
+                const email = (u.email || '').toLowerCase();
+                const name = (u.name || '').toLowerCase();
+                const uid = (u.id || '').toLowerCase();
+
+                if (searchVal && !email.includes(searchVal) && !name.includes(searchVal) && !uid.includes(searchVal)) {
+                    return;
+                }
+
+                if (count > 200) return; // Limit view
+
+                tbody.innerHTML += `<tr>
+                    <td style="font-size:12px;"><strong>${u.email || 'No Email'}</strong><br><span style="color:#888">${u.id}</span></td>
+                    <td>${u.name || '-'}</td>
+                    <td><strong>${u.balance || 0}</strong></td>
+                    <td>${blocked ? '<span class="badge rejected">FROZEN / BLOCKED</span>' : '<span class="badge approved">ACTIVE</span>'}</td>
+                    <td>
+                        <button onclick="promptBalance('${u.id}', ${u.balance||0})">Edit Balance</button>
+                        <button class="${blocked?'success':'danger'}" onclick="toggleBlock('${u.id}', ${blocked})">${blocked?'Unfreeze / Unblock':'Freeze / Block'}</button>
+                    </td>
+                </tr>`;
+                count++;
+            });
+
+            if (count === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#888; padding:20px;">No users found matching filter</td></tr>`;
+            }
+        }
+
+        function loadWithdrawals(snap) {
+            const tbody = document.getElementById('withdrawals-body');
+            tbody.innerHTML = '';
+            const sorted = [];
+            snap.forEach(d => sorted.push({id: d.id, ...d.data()}));
+            sorted.sort((a,b) => b.timestamp - a.timestamp).slice(0, 100).forEach(data => {
+                const badgeClass = data.status === 'pending' ? 'pending' : (data.status === 'approved' ? 'approved' : 'rejected');
+                tbody.innerHTML += `<tr>
+                    <td style="font-size: 10px;">${data.userId}</td>
+                    <td>${data.method}</td>
+                    <td>${data.details}</td>
+                    <td>${data.coins}</td>
+                    <td>৳${data.rupees}</td>
+                    <td><span class="badge ${badgeClass}">${data.status.toUpperCase()}</span></td>
+                    <td>
+                        ${data.status === 'pending' ? `
+                            <button class="success" onclick="updateWithdrawal('${data.id}', 'approved', '${data.userId}', ${data.coins})">Approve</button>
+                            <button class="danger" onclick="updateWithdrawal('${data.id}', 'rejected', '${data.userId}', ${data.coins})">Reject</button>
+                        ` : '-'}
+                    </td>
+                </tr>`;
+            });
+        }
+
+        function promptBalance(uid, bal) {
+            const newBal = prompt("Enter new balance:", bal);
+            if(newBal !== null) db.collection('users').doc(uid).update({balance: parseInt(newBal)});
+        }
+        
+        function toggleBlock(uid, isBlocked) {
+            db.collection('users').doc(uid).update({isBlocked: !isBlocked});
+        }
+
+                function updateWithdrawal(reqId, status, userId, coins) {
+            if(confirm(`Are you sure you want to ${status} this?`)) {
+                const batch = db.batch();
+                batch.update(db.collection('withdraw_requests').doc(reqId), { status: status });
+                if(status === 'rejected') {
+                    batch.update(db.collection('users').doc(userId), {
+                        balance: firebase.firestore.FieldValue.increment(coins)
+                    });
+                }
+                
+                const notifRef = db.collection('notifications').doc();
+                batch.set(notifRef, {
+                    title: "Withdrawal " + (status === 'approved' ? "Approved" : "Rejected"),
+                    message: `Your withdrawal request for ${coins} coins has been ${status}.`,
+                    icon: "bank",
+                    timestamp: Date.now(),
+                    userId: userId
+                });
+                
+                batch.commit().then(() => alert("Updated successfully"));
+            }
+        }
+
+        function saveSettings() {
+            db.collection('settings').doc('config').set({
+                daily_bonus: (parseInt(document.getElementById('cfg-daily').value) || 0),
+                referral_referrer: (parseInt(document.getElementById('cfg-ref-referrer').value) || 0),
+                referral_referee: (parseInt(document.getElementById('cfg-ref-referee').value) || 0),
+                daily_streak_coins: document.getElementById('cfg-streak').value.split(',').map(n => parseInt(n.trim()) || 0),
+                spin_reward: (parseInt(document.getElementById('cfg-spin-reward').value) || 0),
+                spin_limit: (parseInt(document.getElementById('cfg-spin-limit').value) || 0),
+                scratch_reward: (parseInt(document.getElementById('cfg-scratch-reward').value) || 0),
+                scratch_limit: (parseInt(document.getElementById('cfg-scratch-limit').value) || 0),
+                video_reward: (parseInt(document.getElementById('cfg-video-reward').value) || 0),
+                video_limit: (parseInt(document.getElementById('cfg-video-limit').value) || 0),
+                rate: (parseInt(document.getElementById('cfg-rate').value) || 0),
+                telegram_link: document.getElementById('cfg-telegram').value,
+                youtube_link: document.getElementById('cfg-youtube').value,
+                instagram_link: document.getElementById('cfg-instagram').value,
+                ads_enabled: document.getElementById('cfg-ads-enabled').checked,
+                unity_ads_enabled: document.getElementById('cfg-unity-enabled').checked,
+                admob_ads_enabled: document.getElementById('cfg-admob-enabled').checked
+            }, {merge: true}).then(() => alert("Saved!"));
+        }
+
+        
+        function showBannerForm() { document.getElementById('banner-form').classList.remove('hidden'); }
+        function hideBannerForm() { document.getElementById('banner-form').classList.add('hidden'); }
+        function saveBanner() {
+            db.collection('banners').add({
+                imageUrl: document.getElementById('banner-image').value,
+                link: document.getElementById('banner-link').value,
+                timestamp: Date.now()
+            }).then(() => {
+                hideBannerForm();
+                document.getElementById('banner-image').value = '';
+                document.getElementById('banner-link').value = '';
+            });
+        }
+
+        function showOfferForm() { document.getElementById('offer-form').classList.remove('hidden'); }
+        function hideOfferForm() { document.getElementById('offer-form').classList.add('hidden'); }
+        function saveOffer() {
+            db.collection('offers').add({
+                title: document.getElementById('offer-title').value,
+                description: document.getElementById('offer-desc').value,
+                url: document.getElementById('offer-url').value,
+                reward: (parseInt(document.getElementById('offer-reward').value) || 0),
+                timer: (parseInt(document.getElementById('offer-timer').value) || 0),
+                timestamp: Date.now()
+            });
+            hideOfferForm();
+        }
+
+        function showPaymentForm() { document.getElementById('payment-form').classList.remove('hidden'); }
+        function hidePaymentForm() { document.getElementById('payment-form').classList.add('hidden'); }
+        function savePaymentMethod() {
+            db.collection('payment_methods').add({
+                id: document.getElementById('payment-name').value.toLowerCase().replace(/ /g, '_'),
+                name: document.getElementById('payment-name').value,
+                minimumAmount: (parseInt(document.getElementById('payment-min').value) || 0),
+                isActive: document.getElementById('payment-active').checked
+            });
+            hidePaymentForm();
+        }
+
+        function sendNotification() {
+            db.collection('notifications').add({
+                title: document.getElementById('notif-title').value,
+                message: document.getElementById('notif-body').value,
+                imageUrl: document.getElementById('notif-image').value,
+                timestamp: Date.now()
+            }).then(() => alert("Notification broadcasted!"));
+        }
+
+        function deleteDoc(col, id) { if(confirm("Delete?")) db.collection(col).doc(id).delete(); }
+    </script>
+</body>
+</html>
