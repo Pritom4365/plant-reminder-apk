@@ -31,12 +31,16 @@ class MainActivity : ComponentActivity() {
         e.printStackTrace()
     }
 
-    val workRequest = PeriodicWorkRequestBuilder<NotificationWorker>(15, TimeUnit.MINUTES).build()
-    WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-        "NotificationWorker",
-        ExistingPeriodicWorkPolicy.KEEP,
-        workRequest
-    )
+    try {
+        val workRequest = PeriodicWorkRequestBuilder<NotificationWorker>(15, TimeUnit.MINUTES).build()
+        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+            "NotificationWorker",
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
 
     
     val preferencesManager = (application as MyApplication).preferencesManager

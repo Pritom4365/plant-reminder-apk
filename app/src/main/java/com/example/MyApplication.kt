@@ -29,43 +29,56 @@ class MyApplication : Application() {
         
         preferencesManager = PreferencesManager(this)
         
-        setupNotificationListener()
+        try {
+            setupNotificationListener()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
     
     private fun setupNotificationListener() {
-        val db = FirebaseFirestore.getInstance()
-        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val initialCheck = prefs.getLong("last_notif_check", System.currentTimeMillis())
-        var lastCheck = initialCheck
-        
-        db.collection("notifications")
-            .whereGreaterThan("timestamp", initialCheck)
-            .addSnapshotListener { snapshot, _ ->
-                if (snapshot != null && !snapshot.isEmpty) {
-                    var maxTimestamp = lastCheck
-                    for (doc in snapshot.documents) {
-                        val timestamp = doc.getLong("timestamp") ?: 0L
-                        val notifUserId = doc.getString("userId")
-                        val currentUid = FirebaseAuth.getInstance().currentUser?.uid
-                        
-                        val isForMe = notifUserId.isNullOrEmpty() || notifUserId == currentUid
+        try {
+            val db = try { FirebaseFirestore.getInstance() } catch (e: Exception) { null } ?: return
+            val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+            val initialCheck = prefs.getLong("last_notif_check", System.currentTimeMillis())
+            var lastCheck = initialCheck
+            
+            db.collection("notifications")
+                .whereGreaterThan("timestamp", initialCheck)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) return@addSnapshotListener
+                    if (snapshot != null && !snapshot.isEmpty) {
+                        try {
+                            var maxTimestamp = lastCheck
+                            for (doc in snapshot.documents) {
+                                val timestamp = doc.getLong("timestamp") ?: 0L
+                                val notifUserId = doc.getString("userId")
+                                val currentUid = try { FirebaseAuth.getInstance().currentUser?.uid } catch (e: Exception) { null }
+                                
+                                val isForMe = notifUserId.isNullOrEmpty() || notifUserId == currentUid
 
-                        if (timestamp > lastCheck && isForMe) {
-                            val title = doc.getString("title") ?: "New Notification"
-                            val body = doc.getString("message") ?: "You have a new message."
-                            val imageUrl = doc.getString("imageUrl")
-                            showNotification(title, body, imageUrl, doc.id.hashCode())
-                            if (timestamp > maxTimestamp) {
-                                maxTimestamp = timestamp
+                                if (timestamp > lastCheck && isForMe) {
+                                    val title = doc.getString("title") ?: "New Notification"
+                                    val body = doc.getString("message") ?: "You have a new message."
+                                    val imageUrl = doc.getString("imageUrl")
+                                    showNotification(title, body, imageUrl, doc.id.hashCode())
+                                    if (timestamp > maxTimestamp) {
+                                        maxTimestamp = timestamp
+                                    }
+                                }
                             }
+                            if (maxTimestamp > lastCheck) {
+                                lastCheck = maxTimestamp
+                                prefs.edit().putLong("last_notif_check", lastCheck).apply()
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
                         }
                     }
-                    if (maxTimestamp > lastCheck) {
-                        lastCheck = maxTimestamp
-                        prefs.edit().putLong("last_notif_check", lastCheck).apply()
-                    }
                 }
-            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
     
     private fun showNotification(title: String, message: String, imageUrl: String?, notificationId: Int) {

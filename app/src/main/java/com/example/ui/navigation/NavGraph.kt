@@ -20,10 +20,22 @@ import com.example.ui.screens.splash.SplashScreen
 @Composable
 fun NavGraph() {
     val navController = rememberNavController()
-    val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
-    val startDestination = if (auth.currentUser != null) Routes.MAIN else Routes.AUTH
 
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(navController = navController, startDestination = Routes.SPLASH) {
+        composable(Routes.SPLASH) {
+            SplashScreen(
+                onGetStarted = {
+                    navController.navigate(Routes.AUTH) {
+                        popUpTo(Routes.SPLASH) { inclusive = true }
+                    }
+                },
+                onAlreadyLoggedIn = {
+                    navController.navigate(Routes.MAIN) {
+                        popUpTo(Routes.SPLASH) { inclusive = true }
+                    }
+                }
+            )
+        }
         composable(Routes.AUTH) {
             AuthScreen(
                 onNavigateToHome = {
